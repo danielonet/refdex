@@ -97,7 +97,7 @@ export class AboutViewProvider implements vscode.WebviewViewProvider {
   /** Where the code graph goes in Neo4j: a local server by default, or one the user connected. */
   private neo4jSection(n: Neo4jState, row: (key: string, value: string, title?: string) => string): string {
     const { uri, user, app } = n.settings;
-    const login = n.saved ? 'password saved' : n.local ? 'local default' : 'not connected';
+    const login = n.password === 'settings' ? 'password in settings' : n.password ? 'password saved' : n.local ? 'local default' : 'not connected';
     const last = n.lastLoad;
     const loaded = last
       ? `${escapeHtml(last.repositories.length === 1 ? last.repositories[0].name : count(last.repositories.length, 'repository', 'repositories'))}, ${timeAgo(last.at)}`
@@ -112,7 +112,8 @@ export class AboutViewProvider implements vscode.WebviewViewProvider {
   </table>
   <button class="secondary" data-command="refdex.neo4jLoad">Load into Neo4j…</button>
   <button class="secondary" data-command="refdex.neo4jQueries">Starter Queries…</button>
-  <button class="secondary" data-command="refdex.neo4jConnect">${n.saved || !n.local ? 'Change Neo4j Connection…' : 'Connect to Neo4j…'}</button>`;
+  <button class="secondary" data-command="refdex.neo4jConnect">${n.password || !n.local ? 'Change Neo4j Connection…' : 'Connect to Neo4j…'}</button>
+  <button class="secondary" data-command="workbench.action.openSettings" data-args='["refdex.neo4j"]'>Neo4j Settings</button>`;
   }
 
   private html(webview: vscode.Webview, info: DaemonInfo | undefined, neo4j: Neo4jState | undefined): string {

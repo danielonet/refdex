@@ -1,11 +1,12 @@
 import * as assert from 'assert';
-import { appendFileSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import * as vscode from 'vscode';
 import type { ClientState } from '../clients';
 import { ClaudeCodeSetup, serverCommand } from '../clients';
 import type { Daemon } from '../daemon';
+import type { Neo4jState } from '../neo4j';
 import { installedSqliteEditors } from '../openDatabase';
 import { indexPathFor } from '../session';
 import { readUsage, UsageTail } from '../usage';
@@ -14,12 +15,13 @@ suite('RefDex extension', () => {
   let daemon: Daemon;
   let clientState: () => Promise<ClientState>;
   let aiTools: () => { enabled: boolean; reason: string };
+  let neo4jState: () => Promise<Neo4jState>;
   let extensionUri: vscode.Uri;
 
   suiteSetup(async () => {
-    const ext = vscode.extensions.getExtension<{ daemon: Daemon; clientState: () => Promise<ClientState>; aiTools: typeof aiTools }>('danielonnet.refdex');
+    const ext = vscode.extensions.getExtension<{ daemon: Daemon; clientState: () => Promise<ClientState>; aiTools: typeof aiTools; neo4jState: typeof neo4jState }>('danielonnet.refdex');
     assert.ok(ext, 'extension is installed in the test host');
-    ({ daemon, clientState, aiTools } = await ext.activate());
+    ({ daemon, clientState, aiTools, neo4jState } = await ext.activate());
     extensionUri = ext.extensionUri;
   });
 
@@ -154,6 +156,38 @@ suite('RefDex extension', () => {
     }
     const cmd = serverCommand(extensionUri, '/p', '/p/index.db', { mode: 'auto', minTokens: 5000 });
     assert.deepStrictEqual(cmd.args.slice(-4), ['--tools', 'auto', '--min-tokens', '5000']);
+  });
+
+  test('takes the Neo4j connection from settings, and the password only from user settings', async () => {
+    const cfg = vscode.workspace.getConfiguration('refdex.neo4j');
+    const connection = (s: Neo4jState) => ({ uri: s.settings.uri, user: s.settings.user, password: s.password, local: s.local });
+    // Nothing set: the local server and its default password.
+    assert.deepStrictEqual(connection(await neo4jState()), { uri: 'neo4j://localhost:7687', user: 'neo4j', password: undefined, local: true });
+
+    const dotVscode = join(vscode.workspace.workspaceFolders![0].uri.fsPath, '.vscode');
+    try {
+      // A workspace's settings can't hold the password: they are often committed.
+      await assert.rejects(Promise.resolve(cfg.update('password', 'in-the-repo', vscode.ConfigurationTarget.Workspace)));
+
+      await cfg.update('uri', 'neo4j+s://example.databases.neo4j.io', vscode.ConfigurationTarget.Global);
+      await cfg.update('username', 'reader', vscode.ConfigurationTarget.Global);
+      await cfg.update('password', 'from-settings', vscode.ConfigurationTarget.Global);
+      assert.deepStrictEqual(connection(await neo4jState()), { uri: 'neo4j+s://example.databases.neo4j.io', user: 'reader', password: 'settings', local: false });
+
+      // Forgetting the password also removes the setting.
+      await vscode.commands.executeCommand('refdex.neo4jForget');
+      assert.strictEqual(vscode.workspace.getConfiguration('refdex.neo4j').inspect('password')?.globalValue, undefined);
+      assert.strictEqual((await neo4jState()).password, undefined);
+    } finally {
+      for (const key of ['uri', 'username', 'password']) {
+        await cfg.update(key, undefined, vscode.ConfigurationTarget.Global);
+      }
+      // In case the workspace write went through after all; leave the fixture as it was.
+      const settings = join(dotVscode, 'settings.json');
+      if (existsSync(settings) && readFileSync(settings, 'utf8').replace(/\s/g, '') === '{}') {
+        rmSync(dotVscode, { recursive: true, force: true });
+      }
+    }
   });
 
   test('finds SQLite viewer extensions by their custom editor pattern', () => {

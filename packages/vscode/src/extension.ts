@@ -128,6 +128,7 @@ export async function activate(context: vscode.ExtensionContext) {
     },
     clientState: () => session!.clientState(),
     aiTools: () => session!.aiTools(),
+    neo4jState: () => neo4j.state(),
     openFolder: (folder: vscode.WorkspaceFolder) => openFolder(folder),
   };
 }

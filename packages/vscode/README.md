@@ -151,7 +151,7 @@ volumes:
   refdex-neo4j-data:
 ```
 
-Neo4j doesn't accept `neo4j` as a password, or passwords shorter than 8 characters, so the local default is `refdex-local`. The ports listen on your computer only, because this password is public. To choose your own, start the container with `NEO4J_PASSWORD` set, and enter that password when RefDex asks for it.
+Neo4j doesn't accept `neo4j` as a password, or passwords shorter than 8 characters, so the local default is `refdex-local`. The ports listen on your computer only, because this password is public. To choose your own, start the container with `NEO4J_PASSWORD` set, and enter that password when RefDex asks for it, or in the `refdex.neo4j.password` setting.
 
 With Neo4j Desktop, create a local database: it listens on the default address. Either give it the password `refdex-local`, or enter the password you chose when RefDex asks.
 
@@ -183,13 +183,20 @@ They are also in Neo4j itself, for any client: `MATCH (q:StarterQuery) RETURN q.
 
 ### Your own server, or Neo4j online
 
-The defaults are for a local setup only. To use Neo4j Aura, a shared server or a production database, run **RefDex: Connect to Neo4j…** and enter its address, user and password. RefDex checks them before saving them. Aura and other servers with TLS use `neo4j+s://` addresses. The address, user and database are also settings: `refdex.neo4j.uri`, `refdex.neo4j.username` and `refdex.neo4j.database`. `refdex.neo4j.app` sets the app's name.
+The defaults are for a local setup only. To use Neo4j Aura, a shared server or a production database, run **RefDex: Connect to Neo4j…** and enter its address, user and password. RefDex checks them before saving them. Aura and other servers with TLS use `neo4j+s://` addresses.
+
+You can also edit the connection in Settings, under **Extensions › RefDex › Neo4j**. The **Neo4j Settings** button in the RefDex panel opens it. The settings are `refdex.neo4j.uri`, `refdex.neo4j.username`, `refdex.neo4j.password` (see below) and `refdex.neo4j.database`, and `refdex.neo4j.app` sets the app's name. Changes apply to the next load; settings are not checked against the server until then.
 
 On a shared server, RefDex labels every node it creates `:RefDex`, and adds constraints and indexes on the labels `App`, `Repository`, `File`, `Symbol` and `External`. The user needs permission to create nodes, constraints and indexes. A database of its own keeps the graph apart from other data.
 
 ### Where the password is kept
 
-RefDex keeps the password in VS Code's secret storage, which encrypts it with your operating system's credential store: Keychain on macOS, DPAPI on Windows, and the Secret Service (GNOME Keyring or KWallet) on Linux. RefDex never writes the password to settings or files. It passes it to the background loader in that process's environment, not on its command line, which other users of the computer can see. **RefDex: Forget Neo4j Password** removes it. When no password is saved, RefDex uses the local default for a server on this computer only.
+The password can be kept in one of two places:
+
+- **Secret storage (recommended).** **RefDex: Connect to Neo4j…** saves it in VS Code's secret storage, which encrypts it with your operating system's credential store: Keychain on macOS, DPAPI on Windows, and the Secret Service (GNOME Keyring or KWallet) on Linux. It is saved per server and user, so switching servers keeps each one's password.
+- **The `refdex.neo4j.password` setting.** This is quicker to edit, but your user `settings.json` holds it as plain text. It can only be a user setting, so it can't be committed with a workspace's `.vscode/settings.json`, and Settings Sync leaves it out. When it is set, RefDex uses it instead of a password in secret storage, and **Connect to Neo4j…** saves the new password there too.
+
+Either way, RefDex passes the password to the background loader in that process's environment, not on its command line, which other users of the computer can see. **RefDex: Forget Neo4j Password** removes it from both places. When there is no password, RefDex uses the local default, for a server on this computer only.
 
 ## Seeing what RefDex does
 
@@ -225,7 +232,8 @@ RefDex keeps the password in VS Code's secret storage, which encrypts it with yo
 | `refdex.aiTools` | `auto` | When AI clients get RefDex's tools: `auto` (once the codebase is large enough), `always` or `never` |
 | `refdex.aiToolsMinTokens` | `100000` | Size of the indexed code, in estimated tokens, from which `auto` offers the tools |
 | `refdex.neo4j.uri` | `neo4j://localhost:7687` | Neo4j server for Load into Neo4j. The default is one on this computer |
-| `refdex.neo4j.username` | `neo4j` | Neo4j user. The password is kept in secret storage, not in settings |
+| `refdex.neo4j.username` | `neo4j` | Neo4j user |
+| `refdex.neo4j.password` | `""` | Neo4j password, as plain text in user settings. Empty: the one in secret storage, or the local default |
 | `refdex.neo4j.database` | `""` | Database to load into. Empty means the server's default |
 | `refdex.neo4j.app` | `""` | The app the folders are loaded into. Empty means the workspace's name |
 | `refdex.neo4j.includeExternal` | `false` | Also load uses of names outside the index, such as library calls |

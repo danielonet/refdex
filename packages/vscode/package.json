@@ -187,99 +187,120 @@
         }
       ]
     },
-    "configuration": {
-      "title": "RefDex",
-      "properties": {
-        "refdex.include": {
-          "type": "array",
-          "items": {
-            "type": "string"
+    "configuration": [
+      {
+        "title": "RefDex",
+        "properties": {
+          "refdex.include": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "When set, only paths matching one of these patterns are indexed (`.gitignore` syntax, relative to the workspace root), for example `src/` or `services/**/*.cs`. Empty means everything."
           },
-          "default": [],
-          "markdownDescription": "When set, only paths matching one of these patterns are indexed (`.gitignore` syntax, relative to the workspace root), for example `src/` or `services/**/*.cs`. Empty means everything."
-        },
-        "refdex.exclude": {
-          "type": "array",
-          "items": {
-            "type": "string"
+          "refdex.exclude": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Extra paths to leave out of the index, in `.gitignore` syntax relative to the workspace root (for example `generated/` or `**/*.test.ts`). `.gitignore` files and folders such as `node_modules`, `dist`, `bin`, `obj` and `.venv` are always excluded."
           },
-          "default": [],
-          "markdownDescription": "Extra paths to leave out of the index, in `.gitignore` syntax relative to the workspace root (for example `generated/` or `**/*.test.ts`). `.gitignore` files and folders such as `node_modules`, `dist`, `bin`, `obj` and `.venv` are always excluded."
-        },
-        "refdex.watch": {
-          "type": "boolean",
-          "default": true,
-          "description": "Keep the index up to date automatically when files change. When off, use Generate / Regenerate Index to update it."
-        },
-        "refdex.aiTools": {
-          "type": "string",
-          "enum": [
-            "auto",
-            "always",
-            "never"
-          ],
-          "enumDescriptions": [
-            "Offer the tools once the indexed code reaches refdex.aiToolsMinTokens. On a small codebase they cost more tokens than they save.",
-            "Always offer the tools, whatever the codebase size.",
-            "Never offer the tools; AI clients read files directly."
-          ],
-          "default": "auto",
-          "markdownDescription": "When AI clients (Copilot, Claude Code) get RefDex's tools. Their definitions are sent with every request, about 1,200 tokens, so on a small codebase reading files is cheaper. `auto` offers them once the code reaches `#refdex.aiToolsMinTokens#`."
-        },
-        "refdex.aiToolsMinTokens": {
-          "type": "number",
-          "default": 100000,
-          "minimum": 0,
-          "markdownDescription": "Size of the indexed source code, in estimated tokens (about 4 characters each), from which `auto` offers RefDex's tools to AI clients. The default, 100,000 (about 400 KB of code), is a starting point until measured: below it, reading files usually costs less than the tools' fixed overhead."
-        },
-        "refdex.languages": {
-          "type": "array",
-          "items": {
+          "refdex.watch": {
+            "type": "boolean",
+            "default": true,
+            "description": "Keep the index up to date automatically when files change. When off, use Generate / Regenerate Index to update it."
+          },
+          "refdex.aiTools": {
             "type": "string",
             "enum": [
-              "python",
-              "typescript",
-              "java",
-              "csharp"
+              "auto",
+              "always",
+              "never"
             ],
             "enumDescriptions": [
-              "Python (.py, .pyi)",
-              "TypeScript (.ts, .tsx, .mts, .cts)",
-              "Java (.java)",
-              "C# (.cs)"
-            ]
+              "Offer the tools once the indexed code reaches refdex.aiToolsMinTokens. On a small codebase they cost more tokens than they save.",
+              "Always offer the tools, whatever the codebase size.",
+              "Never offer the tools; AI clients read files directly."
+            ],
+            "default": "auto",
+            "markdownDescription": "When AI clients (Copilot, Claude Code) get RefDex's tools. Their definitions are sent with every request, about 1,200 tokens, so on a small codebase reading files is cheaper. `auto` offers them once the code reaches `#refdex.aiToolsMinTokens#`."
           },
-          "uniqueItems": true,
-          "default": [],
-          "description": "Languages to index. Empty means all supported languages."
-        },
-        "refdex.neo4j.uri": {
-          "type": "string",
-          "default": "neo4j://localhost:7687",
-          "markdownDescription": "Neo4j server for **Load into Neo4j**, as a Bolt address. The default is Neo4j on this computer: the Docker Compose setup in the README, or Neo4j Desktop. For Neo4j Aura or another server online, use its `neo4j+s://` address (TLS). **Connect to Neo4j\u2026** sets this, the username and the password."
-        },
-        "refdex.neo4j.username": {
-          "type": "string",
-          "default": "neo4j",
-          "markdownDescription": "Neo4j username. The password is not a setting: RefDex keeps it in VS Code's secret storage (your operating system's keychain) after **Connect to Neo4j\u2026**. Without one, a server on this computer gets the local default, `refdex-local`."
-        },
-        "refdex.neo4j.database": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "Neo4j database to load into. Empty means the server's default database (`neo4j`)."
-        },
-        "refdex.neo4j.app": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "The app the workspace's folders are loaded into, as `(:App)-[:HAS_REPOSITORY]->(:Repository)`. Empty means the workspace's name. Folders loaded into the same app can be queried together; loading a folder again replaces only that folder's part."
-        },
-        "refdex.neo4j.includeExternal": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Also load uses of names outside the index (library calls, dynamic or ambiguous ones) as `(:External {name})` nodes. Off by default: they are often more than half of all uses."
+          "refdex.aiToolsMinTokens": {
+            "type": "number",
+            "default": 100000,
+            "minimum": 0,
+            "markdownDescription": "Size of the indexed source code, in estimated tokens (about 4 characters each), from which `auto` offers RefDex's tools to AI clients. The default, 100,000 (about 400 KB of code), is a starting point until measured: below it, reading files usually costs less than the tools' fixed overhead."
+          },
+          "refdex.languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "python",
+                "typescript",
+                "java",
+                "csharp"
+              ],
+              "enumDescriptions": [
+                "Python (.py, .pyi)",
+                "TypeScript (.ts, .tsx, .mts, .cts)",
+                "Java (.java)",
+                "C# (.cs)"
+              ]
+            },
+            "uniqueItems": true,
+            "default": [],
+            "description": "Languages to index. Empty means all supported languages."
+          }
+        }
+      },
+      {
+        "title": "Neo4j",
+        "properties": {
+          "refdex.neo4j.uri": {
+            "type": "string",
+            "default": "neo4j://localhost:7687",
+            "order": 1,
+            "pattern": "^\\s*((neo4j|bolt)(\\+s|\\+ssc)?://\\S+)?\\s*$",
+            "patternErrorMessage": "Use neo4j://host:7687, or neo4j+s://host for TLS (Neo4j Aura).",
+            "markdownDescription": "Neo4j server for **Load into Neo4j**, as a Bolt address. The default is Neo4j on this computer: the Docker Compose setup in the README, or Neo4j Desktop. For Neo4j Aura or another server online, use its `neo4j+s://` address (TLS). **Connect to Neo4j\u2026** checks a login before setting this, the username and the password."
+          },
+          "refdex.neo4j.username": {
+            "type": "string",
+            "default": "neo4j",
+            "order": 2,
+            "markdownDescription": "Neo4j username. The local default is `neo4j`."
+          },
+          "refdex.neo4j.password": {
+            "type": "string",
+            "default": "",
+            "order": 3,
+            "scope": "machine",
+            "markdownDescription": "Password of `#refdex.neo4j.username#`, kept as plain text in your user `settings.json`. Leave it empty to keep the password encrypted in VS Code's secret storage (your operating system's keychain) instead: run **RefDex: Connect to Neo4j\u2026**. When set, this setting is used instead of a password saved there. It can only be a user setting, never a workspace's, so it can't end up in a repository, and Settings Sync leaves it out. When neither is set, a server on this computer gets the local default, `refdex-local`."
+          },
+          "refdex.neo4j.database": {
+            "type": "string",
+            "default": "",
+            "order": 4,
+            "markdownDescription": "Neo4j database to load into. Empty means the server's default database (`neo4j`)."
+          },
+          "refdex.neo4j.app": {
+            "type": "string",
+            "default": "",
+            "order": 5,
+            "markdownDescription": "The app the workspace's folders are loaded into, as `(:App)-[:HAS_REPOSITORY]->(:Repository)`. Empty means the workspace's name. Folders loaded into the same app can be queried together; loading a folder again replaces only that folder's part."
+          },
+          "refdex.neo4j.includeExternal": {
+            "type": "boolean",
+            "default": false,
+            "order": 6,
+            "markdownDescription": "Also load uses of names outside the index (library calls, dynamic or ambiguous ones) as `(:External {name})` nodes. Off by default: they are often more than half of all uses."
+          }
         }
       }
-    },
+    ],
     "icons": {
       "refdex-logo": {
         "description": "RefDex logo",

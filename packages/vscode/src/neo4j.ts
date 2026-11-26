@@ -9,9 +9,10 @@ import { indexPathFor, localFolders } from './session';
  * after the workspace. The bundled CLI does the loading (`refdex neo4j load --json`, see
  * server/src/neo4j-load.ts) in a background process, one folder at a time, from the folder's index.
  *
- * The password lives in VS Code's secret storage (the OS keychain), keyed by server and user, and
- * reaches the CLI in its environment, never on its command line. Without a saved password, the
- * CLI uses the local default for a server on this machine (the README's Docker Compose setup).
+ * The password comes from the `refdex.neo4j.password` setting when it is set (plain text, user
+ * settings only), otherwise from VS Code's secret storage (the OS keychain), keyed by server and
+ * user. It reaches the CLI in its environment, never on its command line. Without either, the CLI
+ * uses the local default for a server on this machine (the README's Docker Compose setup).
  */
 
 /** The defaults, which match neo4j/compose.yaml; see LOCAL_NEO4J in server/src/neo4j-load.ts. */
@@ -37,10 +38,13 @@ export interface LastLoad {
   repositories: { name: string; nodes: number; relationships: number }[];
 }
 
+/** Where the password comes from: the setting wins over secret storage. */
+export type PasswordSource = 'settings' | 'secret storage';
+
 export interface Neo4jState {
   settings: Neo4jSettings;
-  /** A password is saved for this server and user. */
-  saved: boolean;
+  /** Where the password of this server and user is; undefined when there is none. */
+  password?: PasswordSource;
   /** The server is on this machine, where the local default password applies. */
   local: boolean;
   lastLoad?: LastLoad;
@@ -89,6 +93,19 @@ export function neo4jSettings(): Neo4jSettings {
   };
 }
 
+/**
+ * The `refdex.neo4j.password` setting, or empty. Not trimmed: spaces can be part of a password.
+ * Its scope is `machine`, so VS Code ignores a value in a workspace's settings.
+ */
+function passwordSetting(): string {
+  return vscode.workspace.getConfiguration('refdex.neo4j').get<string>('password', '');
+}
+
+/** Sets or removes (`undefined`) the password setting, in user settings, its only place. */
+async function updatePasswordSetting(password: string | undefined): Promise<void> {
+  await vscode.workspace.getConfiguration('refdex.neo4j').update('password', password, vscode.ConfigurationTarget.Global);
+}
+
 /** The workspace's name, without the " (Workspace)" VS Code adds for a .code-workspace file. */
 function workspaceAppName(): string {
   return (vscode.workspace.name ?? 'workspace').replace(/ \(Workspace\)$/, '');
@@ -109,25 +126,44 @@ export class Neo4jIntegration implements vscode.Disposable {
   readonly onDidChange = this.changed.event;
   /** One load at a time: two would write the same repositories. */
   private loading = false;
+  private readonly disposables: vscode.Disposable[];
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly log: vscode.LogOutputChannel,
     /** The extension's workspace storage, where the folders' indexes are; undefined without a folder. */
     private readonly storage: vscode.Uri | undefined,
-  ) {}
+  ) {
+    // Settings edited by hand, or a password saved from another window.
+    this.disposables = [
+      this.changed,
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('refdex.neo4j')) {
+          this.changed.fire();
+        }
+      }),
+      context.secrets.onDidChange((e) => {
+        if (e.key.startsWith(SECRET_PREFIX)) {
+          this.changed.fire();
+        }
+      }),
+    ];
+  }
 
   async state(): Promise<Neo4jState> {
     const settings = neo4jSettings();
     return {
       settings,
-      saved: !!(await this.savedPassword(settings)),
+      password: (await this.password(settings))?.source,
       local: isLocalNeo4j(settings.uri),
       lastLoad: this.context.workspaceState.get<LastLoad>(LAST_LOAD_KEY),
     };
   }
 
-  /** "Connect to Neo4j…": asks for the address, user and password, checks them and saves them. */
+  /**
+   * "Connect to Neo4j…": asks for the address, user and password, checks them and saves them. The
+   * password goes where it is: the setting when it is set, otherwise secret storage.
+   */
   async connect(): Promise<boolean> {
     const current = neo4jSettings();
     const uri = await vscode.window.showInputBox({
@@ -146,9 +182,12 @@ export class Neo4jIntegration implements vscode.Disposable {
     }
     const target = { ...current, uri: uri.trim(), user: user.trim() };
     const local = isLocalNeo4j(target.uri);
+    const inSettings = !!passwordSetting();
     const password = await vscode.window.showInputBox({
       title: 'Connect to Neo4j (3/3): password',
-      prompt: `Password of ${target.user}. RefDex keeps it in VS Code's secret storage, not in settings.` +
+      prompt: `Password of ${target.user}. ` +
+        (inSettings ? 'RefDex saves it in the refdex.neo4j.password setting, where your password is now (plain text).'
+          : "RefDex keeps it in VS Code's secret storage, encrypted by your operating system.") +
         (local ? ' Leave it empty to use the local default, refdex-local (the Docker Compose setup in the README).' : ''),
       password: true,
       ignoreFocusOut: true,
@@ -168,7 +207,9 @@ export class Neo4jIntegration implements vscode.Disposable {
     }
     await updateSetting('uri', target.uri, DEFAULT_URI);
     await updateSetting('username', target.user, DEFAULT_USER);
-    if (password) {
+    if (inSettings) {
+      await updatePasswordSetting(password || undefined);
+    } else if (password) {
       await this.context.secrets.store(secretKey(target), password);
     } else {
       await this.context.secrets.delete(secretKey(target));
@@ -180,12 +221,20 @@ export class Neo4jIntegration implements vscode.Disposable {
     return true;
   }
 
-  /** "Forget Neo4j Password": removes the saved password of the configured server and user. */
+  /**
+   * "Forget Neo4j Password": removes the saved password of the configured server and user, and
+   * the password setting.
+   */
   async forget(): Promise<void> {
     const settings = neo4jSettings();
+    const inSettings = !!passwordSetting();
     await this.context.secrets.delete(secretKey(settings));
+    if (inSettings) {
+      await updatePasswordSetting(undefined);
+    }
     this.changed.fire();
-    void vscode.window.showInformationMessage(`RefDex: forgot the password of ${settings.user} at ${settings.uri}.`);
+    void vscode.window.showInformationMessage(
+      `RefDex: forgot the password of ${settings.user} at ${settings.uri}${inSettings ? ', and removed it from your settings' : ''}.`);
   }
 
   /** "Load into Neo4j…": loads the chosen workspace folders as repositories of the app. */
@@ -229,8 +278,8 @@ export class Neo4jIntegration implements vscode.Disposable {
       folders = picked.map((p) => p.folder);
     }
 
-    // Check the login first: ask for it when the saved one (or the local default) doesn't work.
-    let password = await this.savedPassword(settings);
+    // Check the login first: ask for it when the configured one (or the local default) doesn't work.
+    let password = (await this.password(settings))?.value;
     try {
       await this.check(settings, password);
     } catch (e) {
@@ -242,7 +291,7 @@ export class Neo4jIntegration implements vscode.Disposable {
         return;
       }
       settings = neo4jSettings();
-      password = await this.savedPassword(settings);
+      password = (await this.password(settings))?.value;
     }
 
     const names = repositoryNames(folders);
@@ -334,11 +383,19 @@ export class Neo4jIntegration implements vscode.Disposable {
   }
 
   dispose(): void {
-    this.changed.dispose();
+    for (const d of this.disposables) {
+      d.dispose();
+    }
   }
 
-  private async savedPassword(s: Pick<Neo4jSettings, 'uri' | 'user'>): Promise<string | undefined> {
-    return (await this.context.secrets.get(secretKey(s))) || undefined;
+  /** The password to use: the setting when it is set, otherwise the one saved for this server and user. */
+  private async password(s: Pick<Neo4jSettings, 'uri' | 'user'>): Promise<{ value: string; source: PasswordSource } | undefined> {
+    const setting = passwordSetting();
+    if (setting) {
+      return { value: setting, source: 'settings' };
+    }
+    const saved = await this.context.secrets.get(secretKey(s));
+    return saved ? { value: saved, source: 'secret storage' } : undefined;
   }
 
   private async check(s: Neo4jSettings, password: string | undefined): Promise<ServerInfo> {
@@ -444,8 +501,10 @@ function connectionArgs(s: Neo4jSettings): string[] {
   return ['--uri', s.uri, '--user', s.user, ...(s.database ? ['--database', s.database] : [])];
 }
 
+const SECRET_PREFIX = 'refdex.neo4j.password:';
+
 function secretKey(s: Pick<Neo4jSettings, 'uri' | 'user'>): string {
-  return `refdex.neo4j.password:${s.uri}:${s.user}`;
+  return `${SECRET_PREFIX}${s.uri}:${s.user}`;
 }
 
 /** Folder names, made unique within the app: two folders called `api` become `api` and `api (2)`. */

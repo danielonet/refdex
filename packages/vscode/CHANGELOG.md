@@ -6,6 +6,12 @@ All notable changes to RefDex are listed here. The format follows [Keep a Change
 
 ### Added
 
+- **The Neo4j connection in Settings.** The Neo4j settings have their own section, **Extensions › RefDex › Neo4j**: server address, username and, new, `refdex.neo4j.password`. That setting keeps the password as plain text in your user settings, never a workspace's. When it is empty, RefDex uses the password in secret storage, as before. The RefDex panel has a **Neo4j Settings** button, and it updates as soon as a setting changes. A Neo4j address that isn't a Bolt address is flagged in the Settings editor.
+
+## [0.3.0] - 2026-11-15
+
+### Added
+
 - **Load into Neo4j.** **RefDex: Load into Neo4j…**, also a button in the RefDex panel, loads the index into Neo4j as a graph: files and symbols, with their declarations, calls, base types, type references and imports. Each workspace folder becomes a repository of an app named after the workspace, so the folders of a multi-root workspace can be queried together, and loading a folder again replaces only its part. Loading runs in the background with progress and can be cancelled. By default RefDex connects to Neo4j on this computer (`neo4j://localhost:7687`, user `neo4j`, password `refdex-local`), which the Docker Compose setup in the README starts. **RefDex: Connect to Neo4j…** switches to your own server or Neo4j Aura. The password is kept in VS Code's secret storage, never in settings. **RefDex: Neo4j Starter Queries…** offers 13 ready-to-run queries for people new to Cypher, written with real names from the code; each load also stores them in Neo4j as `(:StarterQuery)` nodes. New settings: `refdex.neo4j.uri`, `refdex.neo4j.username`, `refdex.neo4j.database`, `refdex.neo4j.app` and `refdex.neo4j.includeExternal`.
 
 - **`get_context`: a small overview of the code a task touches** (RefDex v2, first step). Given the task in words, the AI gets the code of the methods it names and the signatures of what they call and what calls them, packed into a token budget (default 1,500, at most 3,000; larger requests are reduced, not refused). Code close to the task gets more detail; code further out gets a signature or just its name. It can also start from names the AI passes, or from the symbols changed in git. Mirrored source trees (such as Guava's `android/` copy) are shown once. The plan is in `docs/refdex-v2-plan.md`.
@@ -77,6 +83,7 @@ The first full release.
 - **Settings:** `refdex.include`, `refdex.exclude`, `refdex.languages` and `refdex.watch`.
 
 [Unreleased]: #unreleased
+[0.3.0]: #030---2026-11-15
 [0.1.3]: #013---2026-09-25
 [0.1.2]: #012---2026-09-25
 [0.1.1]: #011---2026-09-25

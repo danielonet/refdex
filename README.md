@@ -116,7 +116,7 @@ node packages/server/dist/refdex.cjs neo4j load --root /path/to/backend --app sh
 node packages/server/dist/refdex.cjs neo4j check                                      # the server, and the apps loaded so far
 ```
 
-**Your own or an online server.** The defaults are for local development only. For Neo4j Aura, a shared server or a production database, pass its address and user, and put the password in `REFDEX_NEO4J_PASSWORD`. RefDex reads the password only from the environment, never from the command line, which other users of the computer can see. In VS Code, **RefDex: Connect to Neo4j…** stores it in VS Code's secret storage, which is backed by the operating system's keychain.
+**Your own or an online server.** The defaults are for local development only. For Neo4j Aura, a shared server or a production database, pass its address and user, and put the password in `REFDEX_NEO4J_PASSWORD`. RefDex reads the password only from the environment, never from the command line, which other users of the computer can see. In VS Code, **RefDex: Connect to Neo4j…** stores it in VS Code's secret storage, which is backed by the operating system's keychain. The address, user and password can also be edited under Settings › Extensions › RefDex › Neo4j; the `refdex.neo4j.password` setting is plain text in user settings.
 
 ```sh
 REFDEX_NEO4J_PASSWORD="$(cat ~/.config/refdex/neo4j-password)" \
